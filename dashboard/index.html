@@ -1,0 +1,704 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Garmin live</title>
+<style>
+:root {
+  --page: #f9f9f7;
+  --surface: #fcfcfb;
+  --ink: #0b0b0b;
+  --ink-2: #52514e;
+  --muted: #898781;
+  --grid: #e1e0d9;
+  --axis: #c3c2b7;
+  --accent: #2a78d6;
+  --good: #0ca30c;
+  --critical: #d03b3b;
+  --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --page: #0d0d0d;
+    --surface: #1a1a19;
+    --ink: #f0efec;
+    --ink-2: #c3c2b7;
+    --muted: #898781;
+    --grid: #2c2c2a;
+    --axis: #383835;
+    --accent: #3987e5;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--page);
+  color: var(--ink);
+  font: 14px/1.4 var(--font);
+}
+main { max-width: 1200px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 12px; }
+h1 { font-size: 18px; font-weight: 600; margin: 0; }
+.plan-link { margin-left: auto; color: var(--accent); }
+h2 { font-size: 14px; font-weight: 600; margin: 0 0 8px; color: var(--ink); }
+.device { color: var(--ink-2); }
+.badge {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 2px 10px 2px 6px; border-radius: 999px;
+  border: 1px solid var(--grid); background: var(--surface); color: var(--ink);
+}
+.badge svg { width: 16px; height: 16px; flex: none; }
+.detail { color: var(--ink-2); font-size: 13px; }
+.banner {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px; margin-bottom: 12px; border-radius: 8px;
+  background: var(--surface); border: 1px solid var(--grid); color: var(--ink);
+}
+.banner.critical { border-left: 4px solid var(--critical); }
+.banner svg { width: 18px; height: 18px; flex: none; }
+.card { background: var(--surface); border: 1px solid var(--grid); border-radius: 10px; padding: 14px 16px; }
+.hero {
+  display: grid; grid-template-columns: 2fr 1fr 1fr 1fr 1fr 1.4fr; gap: 16px; align-items: end;
+  margin-bottom: 16px;
+}
+.label { color: var(--ink-2); font-size: 13px; }
+.hero .big { font-size: 64px; font-weight: 600; line-height: 1; }
+.hero .mid { font-size: 28px; font-weight: 600; line-height: 1.1; }
+.unit { color: var(--ink-2); font-size: 14px; font-weight: 400; margin-left: 4px; }
+.ago { color: var(--muted); font-size: 12px; }
+.charts { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-bottom: 16px; }
+.chart { position: relative; }
+.chart canvas { display: block; width: 100%; height: 240px; outline: none; }
+.chart canvas:focus-visible { box-shadow: 0 0 0 2px var(--axis); border-radius: 4px; }
+.tooltip {
+  position: absolute; pointer-events: none; display: none;
+  background: var(--surface); border: 1px solid var(--axis); border-radius: 6px;
+  padding: 6px 8px; font-size: 12px; white-space: nowrap; color: var(--ink-2);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.12);
+}
+.tooltip .key { display: inline-block; width: 12px; height: 2px; background: var(--accent); vertical-align: middle; margin-right: 6px; }
+.tooltip strong { color: var(--ink); font-size: 14px; font-weight: 600; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tile .value { font-size: 26px; font-weight: 600; line-height: 1.2; }
+.tile .sub { color: var(--ink-2); font-size: 12px; min-height: 17px; }
+.tile canvas { display: block; width: 100%; height: 32px; margin-top: 6px; }
+.hidden { display: none !important; }
+@media (max-width: 900px) {
+  .charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 640px) {
+  main { padding: 10px; }
+  .hero { grid-template-columns: 1fr 1fr; }
+  .hero .speed { grid-column: 1 / -1; }
+  .hero .big { font-size: 56px; }
+  .tiles { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .chart canvas { height: 200px; }
+}
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1>Garmin live</h1>
+    <span class="badge" id="watch-badge"></span>
+    <span class="device" id="device"></span>
+    <span class="detail" id="watch-detail"></span>
+    <a class="plan-link" href="/plan">Video planner</a>
+    <a class="plan-link" style="margin-left: 16px" href="/view">Run view</a>
+  </header>
+
+  <div class="banner critical hidden" id="feed-banner" role="alert"></div>
+  <div class="banner hidden" id="unavailable-banner"></div>
+
+  <section class="card hero" aria-label="Run">
+    <div class="speed">
+      <div class="label">Speed</div>
+      <div class="big"><span id="hero-speed">--</span><span class="unit">km/h</span></div>
+      <div class="ago" id="hero-speed-sub"></div>
+      <div class="ago" id="hero-ago"></div>
+    </div>
+    <div>
+      <div class="label">Pace</div>
+      <div class="mid"><span id="hero-pace">--:--</span><span class="unit">/km</span></div>
+    </div>
+    <div>
+      <div class="label">Distance (estimated)</div>
+      <div class="mid"><span id="hero-distance">--</span><span class="unit">km</span></div>
+    </div>
+    <div>
+      <div class="label">Cadence</div>
+      <div class="mid"><span id="hero-cadence">--</span><span class="unit">spm</span></div>
+      <div class="ago" id="hero-stride"></div>
+    </div>
+    <div>
+      <div class="label">Time</div>
+      <div class="mid" id="hero-time">--:--</div>
+      <div class="ago" id="hero-time-sub"></div>
+    </div>
+    <div>
+      <div class="label">Activity</div>
+      <div class="mid" id="hero-activity">--</div>
+    </div>
+  </section>
+
+  <section class="charts">
+    <div class="card chart">
+      <h2>Heart rate, last 10 minutes (bpm)</h2>
+      <canvas id="chart-hr" tabindex="0" aria-label="Heart rate chart, last 10 minutes."></canvas>
+      <div class="tooltip"></div>
+    </div>
+    <div class="card chart">
+      <h2>Speed, last 10 minutes (km/h)</h2>
+      <canvas id="chart-speed" tabindex="0" aria-label="Speed chart, last 10 minutes."></canvas>
+      <div class="tooltip"></div>
+    </div>
+  </section>
+
+  <section class="tiles" id="tiles" aria-label="Metrics"></section>
+
+</main>
+
+<script src="/view/js/shared-events.js"></script>
+<script>
+"use strict";
+
+const CHART_WINDOW_MS = 10 * 60 * 1000;
+const SPARK_WINDOW_MS = 2 * 60 * 1000;
+const MIN_POINT_GAP_MS = 200;
+const LINE_GAP_MS = 15 * 1000;
+const FEED_RETRY_MS = 3000;
+const TICK_MS = 1000;
+const SPORT_NONE = 255;
+// FIT sport and sub_sport values, as named in garmin_ble metrics/activity_state.py.
+const SPORTS = { 0: "Generic", 1: "Running", 2: "Cycling", 5: "Swimming", 11: "Walking" };
+const SUB_SPORTS = { 1: "treadmill", 2: "street", 3: "trail", 4: "track" };
+const MIN_PACE_KMH = 0.5;
+const MS_PER_S = 1000;
+const M_PER_KM = 1000;
+const MPS_TO_KMH = 3.6;
+const SUB_OK = "ok";
+const SUB_PENDING = "pending";
+
+const ICON_OK = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--good)"/><path d="M4.5 8.2l2.3 2.3 4.7-4.9" fill="none" stroke="#fff" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ICON_BAD = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="var(--critical)"/><path d="M5.3 5.3l5.4 5.4M10.7 5.3l-5.4 5.4" stroke="#fff" stroke-width="1.8" stroke-linecap="round"/></svg>';
+const ICON_INFO = '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="7" fill="none" stroke="var(--ink-2)" stroke-width="1.5"/><path d="M8 7v4.5M8 4.6v0.1" stroke="var(--ink-2)" stroke-width="1.8" stroke-linecap="round"/></svg>';
+
+const NAMES = {
+  heart_rate: "Heart rate", steps: "Steps", hrv: "HRV", spo2: "SpO2",
+  respiration: "Respiration", calories: "Calories", intensity: "Intensity minutes",
+  stress: "Stress", body_battery: "Body battery", accelerometer: "Accelerometer",
+  activity_state: "Activity state", activity_timer: "Activity timer", running_speed: "Running speed",
+  status: "Status", event: "Event",
+};
+
+const CADENCE_STALE_MS = 15000;  // no step update for this long means standing still
+const fmtInt = (v) => (v == null ? "--" : Number(v).toLocaleString("en-US"));
+
+const TILES = [
+  { key: "heart_rate", label: "Heart rate", unit: "bpm", value: (m) => m.bpm,
+    sub: (m) => "resting " + (m.resting_bpm == null ? "unknown" : m.resting_bpm + " bpm") },
+  { key: "hrv", label: "HRV (RR interval)", unit: "ms", value: (m) => m.rr_ms },
+  { key: "stress", label: "Stress", unit: "/ 100", value: (m) => m.level },
+  { key: "spo2", label: "SpO2", unit: "%", value: (m) => m.percent },
+  { key: "respiration", label: "Respiration", unit: "breaths/min", value: (m) => m.breaths_per_min },
+  { key: "cadence", label: "Cadence", unit: "steps/min", value: (m) => m.spm },
+  { key: "steps", label: "Steps", unit: "", value: (m) => m.count, text: (m) => fmtInt(m.count),
+    sub: (m) => "goal " + fmtInt(m.goal) },
+  { key: "calories", label: "Calories", unit: "kcal", value: (m) => m.total, text: (m) => fmtInt(m.total),
+    sub: (m) => fmtInt(m.active) + " active" },
+  { key: "intensity", label: "Intensity minutes", unit: "min", value: (m) => m.moderate + 2 * m.vigorous,
+    sub: (m) => m.moderate + " moderate, " + m.vigorous + " vigorous" },
+  { key: "body_battery", label: "Body battery", unit: "/ 100", value: (m) => m.level },
+  { key: "accelerometer", label: "Acceleration", unit: "g", value: (m) => m.g,
+    text: (m) => (m.g == null ? "--" : m.g.toFixed(2)) },
+];
+
+const state = {
+  offset: 0,
+  latest: {},
+  series: {},
+  subscriptions: {},
+  dirty: true,
+};
+
+const $ = (id) => document.getElementById(id);
+
+// Data
+
+function localTime(msg) {
+  return msg.t + state.offset;
+}
+
+function speedKmh(m) {
+  if (m.kmh != null) return m.kmh;
+  return m.speed_mps == null ? null : m.speed_mps * MPS_TO_KMH;
+}
+
+function pushPoint(key, t, v) {
+  if (v == null || !isFinite(v)) return;
+  const s = state.series[key] || (state.series[key] = []);
+  const last = s[s.length - 1];
+  if (last && t <= last.t) return;
+  if (last && t - last.t < MIN_POINT_GAP_MS) {
+    last.v = v;
+  } else {
+    s.push({ t: t, v: v });
+  }
+  const cutoff = Date.now() - CHART_WINDOW_MS;
+  let drop = 0;
+  while (drop < s.length && s[drop].t < cutoff) drop++;
+  if (drop) s.splice(0, drop);
+}
+
+function seriesValue(msg) {
+  if (msg.metric === "running_speed") return speedKmh(msg);
+  const tile = TILES.find((x) => x.key === msg.metric);
+  return tile ? tile.value(msg) : null;
+}
+
+function onMessage(msg) {
+  if (msg.metric === "clock") {
+    state.offset = Date.now() - msg.server_ms;
+    return;
+  }
+  if (msg.metric === "status") {
+    renderStatus(msg);
+  } else if (msg.metric !== "event") {
+    state.latest[msg.metric] = msg;
+    pushPoint(msg.metric, localTime(msg), seriesValue(msg));
+  }
+  state.dirty = true;
+}
+
+// Text
+
+function activityText(m) {
+  if (!m) return "--";
+  const active = m.active != null ? m.active : m.sport !== SPORT_NONE;
+  if (!active || m.sport === SPORT_NONE) return "No activity";
+  let text = SPORTS[m.sport] || "Sport " + m.sport;
+  if (m.sub_sport) text += " - " + (SUB_SPORTS[m.sub_sport] || "sub-sport " + m.sub_sport);
+  return text;
+}
+
+function paceText(m) {
+  let s = m.pace_s_per_km;
+  const kmh = speedKmh(m);
+  if (s == null && kmh != null && kmh >= MIN_PACE_KMH) s = 3600 / kmh;
+  if (s == null || !isFinite(s) || kmh == null || kmh < MIN_PACE_KMH) return "--:--";
+  const total = Math.round(s);
+  return Math.floor(total / 60) + ":" + String(total % 60).padStart(2, "0");
+}
+
+function agoText(t) {
+  const s = Math.max(0, Math.round((Date.now() - t) / MS_PER_S));
+  if (s < 60) return s + " s ago";
+  if (s < 3600) return Math.floor(s / 60) + " min ago";
+  return Math.floor(s / 3600) + " h ago";
+}
+
+function clockText(t) {
+  return new Date(t).toLocaleTimeString([], { hour12: false });
+}
+
+// Status and banners
+
+function renderStatus(m) {
+  const ok = m.state === "connected";
+  const words = { connected: "Watch connected", disconnected: "Watch disconnected",
+    connecting: "Connecting to watch", error: "Watch connection failed" };
+  const badge = $("watch-badge");
+  badge.innerHTML = ok ? ICON_OK : ICON_BAD;
+  badge.appendChild(document.createTextNode(words[m.state] || m.state));
+  const d = m.device;
+  $("device").textContent = d ? d.name + " (" + d.model + ", firmware " + d.firmware + ")" : m.source || "";
+  $("watch-detail").textContent = m.detail || "";
+  state.subscriptions = m.subscriptions || {};
+  renderUnavailable();
+}
+
+function unavailable(key) {
+  const result = state.subscriptions[key];
+  return result != null && result !== SUB_OK && result !== SUB_PENDING ? result : null;
+}
+
+function renderUnavailable() {
+  const items = Object.keys(state.subscriptions)
+    .filter((key) => unavailable(key))
+    .map((key) => (NAMES[key] || key) + " (" + unavailable(key) + ")");
+  const banner = $("unavailable-banner");
+  banner.classList.toggle("hidden", items.length === 0);
+  banner.innerHTML = ICON_INFO;
+  banner.appendChild(document.createTextNode("Not available from this watch: " + items.join(", ")));
+}
+
+function setFeedBanner(text) {
+  const banner = $("feed-banner");
+  banner.classList.toggle("hidden", !text);
+  if (!text) return;
+  banner.innerHTML = ICON_BAD;
+  banner.appendChild(document.createTextNode(text));
+}
+
+// Tiles
+
+function buildTiles() {
+  const root = $("tiles");
+  for (const tile of TILES) {
+    const el = document.createElement("div");
+    el.className = "card tile";
+    el.innerHTML = '<div class="label"></div><div class="value"><span class="v">--</span><span class="unit"></span></div>' +
+      '<div class="sub"></div><div class="ago"></div><canvas aria-hidden="true"></canvas>';
+    el.querySelector(".label").textContent = tile.label;
+    el.querySelector(".unit").textContent = tile.unit;
+    root.appendChild(el);
+    tile.el = el;
+    tile.canvas = el.querySelector("canvas");
+  }
+}
+
+function renderTiles() {
+  for (const tile of TILES) {
+    const m = state.latest[tile.key];
+    const why = unavailable(tile.key);
+    const v = tile.el.querySelector(".v");
+    const sub = tile.el.querySelector(".sub");
+    const ago = tile.el.querySelector(".ago");
+    if (!m) {
+      v.textContent = "--";
+      sub.textContent = why ? "Not available" : "";
+      ago.textContent = why ? "" : "waiting";
+    } else {
+      v.textContent = tile.text ? tile.text(m) : String(tile.value(m));
+      sub.textContent = tile.sub ? tile.sub(m) : "";
+      ago.textContent = "updated " + agoText(localTime(m));
+    }
+    drawSpark(tile.canvas, state.series[tile.key] || []);
+  }
+}
+
+function durationText(ms) {
+  const total = Math.max(0, Math.floor(ms / 1000));
+  const h = Math.floor(total / 3600), m = Math.floor(total / 60) % 60, sec = total % 60;
+  const mmss = String(m).padStart(2, "0") + ":" + String(sec).padStart(2, "0");
+  return h ? h + ":" + mmss : mmss;
+}
+
+function renderTime(timer, speed) {
+  if (!timer || timer.started_ms == null) return;
+  const local = (ms) => ms + state.offset;
+  const end = timer.ended_ms == null ? Date.now() : local(timer.ended_ms);
+  let paused = timer.paused_ms || 0;
+  if (timer.paused_since_ms != null) paused += Math.max(0, end - local(timer.paused_since_ms));
+  $("hero-time").textContent = durationText(end - local(timer.started_ms) - paused);
+  const notes = [];
+  if (timer.paused_since_ms != null) notes.push("PAUSED");
+  if (speed && speed.moving_s != null) notes.push("moving " + durationText(speed.moving_s * 1000));
+  if (timer.joined) notes.push("since dashboard start");
+  if (timer.ended_ms != null) notes.push("stopped");
+  $("hero-time-sub").textContent = notes.join(", ");
+}
+
+function cadenceNow() {
+  const c = state.latest.cadence;
+  if (!c) return null;
+  return Date.now() - localTime(c) > CADENCE_STALE_MS ? 0 : c.spm;
+}
+
+function renderCadence(speed) {
+  const spm = cadenceNow();
+  $("hero-cadence").textContent = spm == null ? "--" : String(spm);
+  const mps = speed ? speed.speed_mps : null;
+  $("hero-stride").textContent = spm && mps ? "stride " + (mps * 60 / spm).toFixed(2) + " m" : "";
+}
+
+function speedExtras(speed) {
+  const parts = [];
+  if (speed.gps_speed_mps) parts.push("GPS " + (speed.gps_speed_mps * MPS_TO_KMH).toFixed(1) + " km/h");
+  if (speed.grade_pct) parts.push("grade " + speed.grade_pct.toFixed(1) + " %");
+  return parts.join(", ");
+}
+
+function renderHero() {
+  const speed = state.latest.running_speed;
+  const activity = state.latest.activity_state;
+  if (speed) {
+    const kmh = speedKmh(speed);
+    $("hero-speed").textContent = kmh == null ? "--" : kmh.toFixed(1);
+    $("hero-pace").textContent = paceText(speed);
+    $("hero-distance").textContent = speed.distance_est_m == null ? "--" : (speed.distance_est_m / M_PER_KM).toFixed(2);
+    $("hero-ago").textContent = "updated " + agoText(localTime(speed));
+  } else {
+    $("hero-ago").textContent = unavailable("running_speed") ? "Speed not available" : "waiting for speed";
+  }
+  const timer = state.latest.timer;
+  renderTime(timer, speed);
+  renderCadence(speed);
+  $("hero-speed-sub").textContent = speed ? speedExtras(speed) : "";
+  const pausedNote = timer && timer.paused_since_ms != null ? ", paused" : "";
+  if (activity) $("hero-activity").textContent = activityText(activity) + pausedNote;
+  else if (unavailable("activity_state")) $("hero-activity").textContent = "Not available";
+}
+
+// Drawing
+
+function colors() {
+  const css = getComputedStyle(document.documentElement);
+  const get = (name) => css.getPropertyValue(name).trim();
+  return { surface: get("--surface"), grid: get("--grid"), axis: get("--axis"),
+    muted: get("--muted"), ink2: get("--ink-2"), accent: get("--accent"), font: get("--font") };
+}
+
+function setupCanvas(canvas) {
+  const w = canvas.clientWidth;
+  const h = canvas.clientHeight;
+  if (!w || !h) return null;
+  const dpr = window.devicePixelRatio || 1;
+  const pw = Math.round(w * dpr);
+  const ph = Math.round(h * dpr);
+  if (canvas.width !== pw || canvas.height !== ph) {
+    canvas.width = pw;
+    canvas.height = ph;
+  }
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  ctx.clearRect(0, 0, w, h);
+  return { ctx: ctx, w: w, h: h };
+}
+
+function visible(series, from) {
+  let i = 0;
+  while (i < series.length && series[i].t < from) i++;
+  return series.slice(i);
+}
+
+function traceLine(ctx, pts, xOf, yOf) {
+  ctx.beginPath();
+  for (let i = 0; i < pts.length; i++) {
+    const x = xOf(pts[i].t);
+    const y = yOf(pts[i].v);
+    if (i === 0 || pts[i].t - pts[i - 1].t > LINE_GAP_MS) ctx.moveTo(x, y);
+    else ctx.lineTo(x, y);
+  }
+  ctx.stroke();
+}
+
+function drawSpark(canvas, series) {
+  const c = setupCanvas(canvas);
+  if (!c) return;
+  const now = Date.now();
+  const pts = visible(series, now - SPARK_WINDOW_MS);
+  if (pts.length < 2) return;
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); }
+  if (hi === lo) { hi += 1; lo -= 1; }
+  const pad = 2;
+  const xOf = (t) => ((t - (now - SPARK_WINDOW_MS)) / SPARK_WINDOW_MS) * c.w;
+  const yOf = (v) => pad + (1 - (v - lo) / (hi - lo)) * (c.h - 2 * pad);
+  const k = colors();
+  c.ctx.strokeStyle = k.accent;
+  c.ctx.lineWidth = 1.5;
+  c.ctx.lineJoin = c.ctx.lineCap = "round";
+  traceLine(c.ctx, pts, xOf, yOf);
+}
+
+function niceTicks(lo, hi, count) {
+  if (!(hi > lo)) { hi = lo + 1; lo = lo - 1; }
+  const raw = (hi - lo) / count;
+  const mag = Math.pow(10, Math.floor(Math.log10(raw)));
+  const norm = raw / mag;
+  const step = (norm <= 1 ? 1 : norm <= 2 ? 2 : norm <= 5 ? 5 : 10) * mag;
+  const start = Math.floor(lo / step) * step;
+  const end = Math.ceil(hi / step) * step;
+  const decimals = Math.max(0, -Math.floor(Math.log10(step)));
+  const ticks = [];
+  for (let v = start; v <= end + step / 2; v += step) ticks.push(Number(v.toFixed(decimals)));
+  return { lo: start, hi: end, ticks: ticks, decimals: decimals };
+}
+
+function nearest(pts, t) {
+  let lo = 0, hi = pts.length - 1;
+  while (lo < hi) {
+    const mid = (lo + hi) >> 1;
+    if (pts[mid].t < t) lo = mid + 1; else hi = mid;
+  }
+  if (lo > 0 && t - pts[lo - 1].t < pts[lo].t - t) lo--;
+  return pts[lo];
+}
+
+const CHARTS = [
+  { id: "chart-hr", key: "heart_rate", unit: "bpm", pad: 5, zero: false, fmt: (v) => Math.round(v) },
+  { id: "chart-speed", key: "running_speed", unit: "km/h", pad: 0.5, zero: true, fmt: (v) => v.toFixed(1) },
+];
+
+const MARGIN = { l: 40, r: 12, t: 8, b: 24 };
+const X_TICK_MIN = 2;
+const X_TICK_MIN_NARROW = 5;
+const NARROW_PLOT_PX = 320;
+const KEY_STEP_MS = 10 * 1000;
+
+function drawChart(chart) {
+  const c = setupCanvas(chart.canvas);
+  if (!c) return;
+  const ctx = c.ctx;
+  const k = colors();
+  const now = Date.now();
+  const from = now - CHART_WINDOW_MS;
+  const pts = visible(state.series[chart.key] || [], from);
+  const pw = c.w - MARGIN.l - MARGIN.r;
+  const ph = c.h - MARGIN.t - MARGIN.b;
+  const xOf = (t) => MARGIN.l + ((t - from) / CHART_WINDOW_MS) * pw;
+
+  let lo = Infinity, hi = -Infinity;
+  for (const p of pts) { lo = Math.min(lo, p.v); hi = Math.max(hi, p.v); }
+  if (!pts.length) { lo = 0; hi = 1; }
+  lo = chart.zero ? 0 : lo - chart.pad;
+  hi = hi + chart.pad;
+  const scale = niceTicks(lo, hi, 4);
+  const yOf = (v) => MARGIN.t + (1 - (v - scale.lo) / (scale.hi - scale.lo)) * ph;
+
+  ctx.font = "12px " + k.font;
+  ctx.lineWidth = 1;
+  ctx.textBaseline = "middle";
+  ctx.textAlign = "right";
+  for (const v of scale.ticks) {
+    const y = Math.round(yOf(v)) + 0.5;
+    ctx.strokeStyle = k.grid;
+    ctx.beginPath(); ctx.moveTo(MARGIN.l, y); ctx.lineTo(MARGIN.l + pw, y); ctx.stroke();
+    ctx.fillStyle = k.muted;
+    ctx.fillText(v.toFixed(scale.decimals), MARGIN.l - 6, y);
+  }
+
+  const baseY = Math.round(MARGIN.t + ph) + 0.5;
+  ctx.strokeStyle = k.axis;
+  ctx.beginPath(); ctx.moveTo(MARGIN.l, baseY); ctx.lineTo(MARGIN.l + pw, baseY); ctx.stroke();
+
+  const stepMin = pw < NARROW_PLOT_PX ? X_TICK_MIN_NARROW : X_TICK_MIN;
+  ctx.textBaseline = "top";
+  ctx.fillStyle = k.muted;
+  for (let min = CHART_WINDOW_MS / 60000; min >= 0; min -= stepMin) {
+    const x = xOf(now - min * 60000);
+    ctx.textAlign = min === CHART_WINDOW_MS / 60000 ? "left" : min === 0 ? "right" : "center";
+    ctx.fillText(min === 0 ? "now" : "-" + min + " min", x, baseY + 6);
+  }
+
+  if (!pts.length) {
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillStyle = k.muted;
+    ctx.fillText(unavailable(chart.key) ? "Not available" : "Waiting for data", MARGIN.l + pw / 2, MARGIN.t + ph / 2);
+    chart.tooltip.style.display = "none";
+    return;
+  }
+
+  ctx.strokeStyle = k.accent;
+  ctx.lineWidth = 2;
+  ctx.lineJoin = ctx.lineCap = "round";
+  traceLine(ctx, pts, xOf, yOf);
+
+  if (chart.hoverT == null) {
+    chart.tooltip.style.display = "none";
+    return;
+  }
+  const p = nearest(pts, chart.hoverT);
+  const x = Math.round(xOf(p.t)) + 0.5;
+  const y = yOf(p.v);
+  ctx.strokeStyle = k.axis;
+  ctx.lineWidth = 1;
+  ctx.beginPath(); ctx.moveTo(x, MARGIN.t); ctx.lineTo(x, MARGIN.t + ph); ctx.stroke();
+  ctx.fillStyle = k.accent;
+  ctx.strokeStyle = k.surface;
+  ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(x, y, 4, 0, 2 * Math.PI); ctx.fill(); ctx.stroke();
+  showTooltip(chart, p, x, y);
+}
+
+function showTooltip(chart, p, x, y) {
+  const tip = chart.tooltip;
+  tip.replaceChildren();
+  const key = document.createElement("span");
+  key.className = "key";
+  const value = document.createElement("strong");
+  value.textContent = chart.fmt(p.v) + " " + chart.unit;
+  const when = document.createElement("div");
+  when.textContent = clockText(p.t) + ", " + agoText(p.t);
+  tip.append(key, value, when);
+  tip.style.display = "block";
+  const canvas = chart.canvas;
+  const left = canvas.offsetLeft + x + 12;
+  const maxLeft = canvas.offsetLeft + canvas.clientWidth - tip.offsetWidth;
+  tip.style.left = (left > maxLeft ? canvas.offsetLeft + x - tip.offsetWidth - 12 : left) + "px";
+  tip.style.top = Math.max(canvas.offsetTop, canvas.offsetTop + y - tip.offsetHeight - 10) + "px";
+}
+
+function bindChart(chart) {
+  chart.canvas = $(chart.id);
+  chart.tooltip = chart.canvas.parentElement.querySelector(".tooltip");
+  chart.hoverT = null;
+  const timeAt = (clientX) => {
+    const rect = chart.canvas.getBoundingClientRect();
+    const pw = rect.width - MARGIN.l - MARGIN.r;
+    const frac = Math.min(1, Math.max(0, (clientX - rect.left - MARGIN.l) / pw));
+    return Date.now() - CHART_WINDOW_MS + frac * CHART_WINDOW_MS;
+  };
+  const redraw = () => { state.dirty = true; };
+  chart.canvas.addEventListener("pointermove", (e) => { chart.hoverT = timeAt(e.clientX); redraw(); });
+  chart.canvas.addEventListener("pointerdown", (e) => { chart.hoverT = timeAt(e.clientX); redraw(); });
+  // On touch, keep the readout after the finger lifts.
+  chart.canvas.addEventListener("pointerleave", (e) => { if (e.pointerType === "mouse") { chart.hoverT = null; redraw(); } });
+  chart.canvas.addEventListener("focus", () => { if (chart.hoverT == null) chart.hoverT = Date.now(); redraw(); });
+  chart.canvas.addEventListener("blur", () => { chart.hoverT = null; redraw(); });
+  chart.canvas.addEventListener("keydown", (e) => {
+    if (chart.hoverT == null) return;
+    if (e.key === "ArrowLeft") chart.hoverT -= KEY_STEP_MS;
+    else if (e.key === "ArrowRight") chart.hoverT = Math.min(Date.now(), chart.hoverT + KEY_STEP_MS);
+    else if (e.key === "Escape") chart.hoverT = null;
+    else return;
+    e.preventDefault();
+    redraw();
+  });
+}
+
+function render() {
+  if (state.dirty) {
+    state.dirty = false;
+    renderHero();
+    renderTiles();
+    CHARTS.forEach(drawChart);
+  }
+  requestAnimationFrame(render);
+}
+
+// Feed
+
+let feed = null;
+
+function connect() {
+  feed = new SharedEvents("/events");
+  feed.onopen = () => setFeedBanner("");
+  feed.onmessage = (e) => {
+    let msg;
+    try { msg = JSON.parse(e.data); } catch (err) { return; }
+    if (msg && typeof msg.metric === "string" && typeof msg.t === "number") onMessage(msg);
+  };
+  feed.onerror = () => {
+    setFeedBanner("Live feed lost. Reconnecting to the dashboard server...");
+    // The browser gives up on some failures (e.g. an HTTP error); retry ourselves then.
+    if (feed.readyState === EventSource.CLOSED) {
+      feed.close();
+      setTimeout(connect, FEED_RETRY_MS);
+    }
+  };
+}
+
+buildTiles();
+CHARTS.forEach(bindChart);
+window.addEventListener("resize", () => { state.dirty = true; });
+window.matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { state.dirty = true; });
+setInterval(() => { state.dirty = true; }, TICK_MS);
+connect();
+requestAnimationFrame(render);
+</script>
+</body>
+</html>

@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Run view</title>
+<style>
+:root {
+  --panel: rgba(12, 14, 18, 0.58);
+  --ink: #f4f3ef;
+  --muted: #aeb0ab;
+  --accent: #3987e5;
+  --amber: #f0a31a;
+  --u: calc(1vh);
+}
+html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+#scene { position: fixed; inset: 0; }
+#scene video { display: block; width: 100%; height: 100%; object-fit: contain; }
+.panel { position: fixed; background: var(--panel); border-radius: calc(1.2 * var(--u));
+  padding: calc(1.2 * var(--u)) calc(1.8 * var(--u)); backdrop-filter: blur(6px); }
+.label { white-space: nowrap; color: var(--muted); font-size: calc(2.0 * var(--u)); letter-spacing: 0.02em; }
+.unit { color: var(--muted); font-size: calc(2.4 * var(--u)); margin-left: calc(0.6 * var(--u)); font-weight: 400; }
+.hero { font-size: calc(11 * var(--u)); font-weight: 650; line-height: 1; }
+.big { font-size: calc(5.6 * var(--u)); font-weight: 600; line-height: 1.05; }
+.mid { font-size: calc(3.2 * var(--u)); font-weight: 600; }
+.small { font-size: calc(1.8 * var(--u)); color: var(--muted); }
+.stale { opacity: 0.45; }
+#speed { left: calc(2 * var(--u)); top: calc(2 * var(--u)); }
+#clock { right: calc(2 * var(--u)); top: calc(2 * var(--u)); text-align: right; }
+#speed canvas { display: block; width: 100%; height: calc(4 * var(--u)); margin-top: calc(0.8 * var(--u)); }
+#t-hr { position: relative; }
+#t-hr .label { padding-right: calc(4.6 * var(--u)); }
+.zone { position: absolute; top: calc(1 * var(--u)); right: calc(1.6 * var(--u)); font-weight: 700; }
+#splits, #zones { right: calc(2 * var(--u)); top: calc(19 * var(--u)); width: calc(22 * var(--u)); font-size: calc(2.0 * var(--u));
+  font-variant-numeric: tabular-nums; }
+#zones { right: auto; left: calc(2 * var(--u)); top: calc(30 * var(--u)); }
+.split.cur .km, .split.cur .t { color: var(--ink); font-weight: 700; }
+#zones .split:not(.cur) .km { opacity: 0.75; }
+#zones .split.cur { background: rgba(255, 255, 255, 0.08); border-radius: calc(0.6 * var(--u)); }
+.split { display: flex; align-items: center; gap: calc(1 * var(--u)); line-height: 1.7; }
+.split .km { width: calc(2.6 * var(--u)); color: var(--muted); text-align: right; }
+.split .bar { flex: 1; height: calc(0.9 * var(--u)); }
+.split .bar i { display: block; height: 100%; border-radius: 99px; }
+.split .t { font-weight: 600; }
+.split.now .t { color: var(--muted); }
+.split.now .bar i { opacity: 0.5; }
+#tiles { left: 50%; transform: translateX(-50%); bottom: calc(7 * var(--u)); display: flex;
+  gap: calc(1.2 * var(--u)); background: none; padding: 0; backdrop-filter: none; }
+.tile { background: var(--panel); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.6 * var(--u));
+  min-width: calc(14 * var(--u)); backdrop-filter: blur(6px); }
+.tile canvas { display: block; width: 100%; height: calc(3.2 * var(--u)); margin-top: calc(0.4 * var(--u)); }
+#progress { left: calc(2 * var(--u)); right: calc(2 * var(--u)); bottom: calc(1.6 * var(--u));
+  height: calc(4.2 * var(--u)); padding: 0; overflow: hidden; cursor: pointer; }
+#progress canvas { width: 100%; height: 100%; display: block; }
+#track { position: absolute; left: calc(1.2 * var(--u)); top: 50%; transform: translateY(-50%); font-size: calc(1.8 * var(--u));
+  white-space: nowrap; text-shadow: 0 1px 2px #000; pointer-events: none; }
+#badge { left: 50%; top: calc(2 * var(--u)); transform: translateX(-50%); font-size: calc(2.6 * var(--u));
+  font-weight: 650; }
+#badge.paused { background: var(--amber); color: #111; }
+#feed { right: calc(2 * var(--u)); bottom: calc(7 * var(--u)); font-size: calc(1.6 * var(--u)); color: var(--muted);
+  padding: calc(0.5 * var(--u)) calc(1 * var(--u)); }
+#videos { left: calc(2 * var(--u)); bottom: calc(7 * var(--u)); display: flex; align-items: center; gap: calc(0.9 * var(--u));
+  padding: calc(0.9 * var(--u)) calc(1.4 * var(--u)) calc(0.9 * var(--u)) calc(1.1 * var(--u));
+  border: 1px solid rgba(255, 255, 255, 0.14); border-radius: 99px; color: var(--ink); text-decoration: none;
+  font-size: calc(2.0 * var(--u)); font-weight: 600; opacity: 0; pointer-events: none; transition: opacity 0.3s, background 0.2s; }
+#videos svg { width: calc(2.4 * var(--u)); height: calc(2.4 * var(--u)); }
+#videos kbd { font: inherit; font-size: calc(1.4 * var(--u)); color: var(--muted); border: 1px solid rgba(255, 255, 255, 0.25);
+  border-radius: calc(0.5 * var(--u)); padding: 0 calc(0.5 * var(--u)); }
+#videos:hover { background: rgba(57, 135, 229, 0.75); }
+body.pointer #videos { opacity: 1; pointer-events: auto; }
+#attrib { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(0.3 * var(--u)); font-size: calc(0.9 * var(--u));
+  line-height: 1.1; white-space: nowrap; color: rgba(255, 255, 255, 0.55); text-shadow: 0 1px 2px #000; }
+#loading { left: 50%; top: 45%; transform: translate(-50%, -50%); font-size: calc(2.6 * var(--u)); min-width: 30vw; }
+#loading .bar { height: calc(0.8 * var(--u)); background: rgba(255, 255, 255, 0.15); border-radius: 99px; margin-top: calc(1 * var(--u)); }
+#loading .fill { height: 100%; width: 0; background: var(--accent); border-radius: 99px; transition: width 0.2s; }
+#help { left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: calc(2.2 * var(--u)); z-index: 2;
+  padding: calc(2.4 * var(--u)) calc(3.2 * var(--u)); background: rgba(12, 14, 18, 0.86); }
+#help h2 { margin: 0 0 calc(1.4 * var(--u)); font-size: calc(2.8 * var(--u)); }
+#help table { border-collapse: collapse; }
+#help td { padding: calc(0.45 * var(--u)) calc(1.2 * var(--u)); vertical-align: top; }
+#help td:first-child { text-align: right; white-space: nowrap; }
+#help kbd { font: inherit; font-weight: 700; border: 1px solid rgba(255, 255, 255, 0.3); border-radius: calc(0.5 * var(--u));
+  padding: 0 calc(0.6 * var(--u)); }
+#help .small { margin-top: calc(1.4 * var(--u)); }
+#notice { left: 50%; top: calc(12 * var(--u)); transform: translateX(-50%); font-size: calc(2.2 * var(--u)); }
+.hidden { display: none !important; }
+body.compact .full-only { display: none !important; }
+body.hud-off .hud { display: none !important; }
+</style>
+</head>
+<body>
+<div id="scene"></div>
+
+<div class="panel hud" id="speed">
+  <div class="hero"><span id="v-speed">--</span><span class="unit">km/h</span></div>
+  <div class="big"><span id="v-pace">--:--</span><span class="unit">/km</span></div>
+  <canvas id="spark-speed" class="full-only"></canvas>
+</div>
+
+<div class="panel hud" id="clock">
+  <div class="big" id="v-time">--:--</div>
+  <div class="small full-only">moving <span id="v-moving">--:--</span></div>
+  <div class="mid"><span id="v-dist">--</span><span class="unit">km</span></div>
+</div>
+
+<div class="panel hud hidden" id="badge"></div>
+
+<div class="panel hud" id="tiles">
+  <div class="tile" id="t-hr"><div class="label">Heart rate<span class="zone" id="v-zone"></span></div><div class="big"><span id="v-hr">--</span><span class="unit">bpm</span></div><canvas id="spark-hr"></canvas></div>
+  <div class="tile full-only" id="t-hrv"><div class="label">HRV (RR)</div><div class="big"><span id="v-hrv">--</span><span class="unit">ms</span></div><canvas id="spark-hrv"></canvas></div>
+  <div class="tile full-only" id="t-cad"><div class="label">Cadence</div><div class="big"><span id="v-cad">--</span><span class="unit">spm</span></div><div class="small">stride <span id="v-stride">--</span> m</div><canvas id="spark-cad"></canvas></div>
+  <div class="tile full-only" id="t-steps"><div class="label">Steps (run)</div><div class="big" id="v-steps">--</div></div>
+  <div class="tile full-only" id="t-kcal"><div class="label">Calories (run)</div><div class="big"><span id="v-kcal">--</span><span class="unit">kcal</span></div></div>
+</div>
+
+<div class="panel hud" id="progress"><canvas id="position"></canvas><div class="hidden" id="track"></div></div>
+<div class="panel hud full-only hidden" id="splits"></div>
+<div class="panel hud full-only hidden" id="zones"></div>
+<div class="panel hud hidden" id="feed"></div>
+<a class="panel hud" id="videos" href="/plan" title="Back to the video list (L)">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 18l-6-6 6-6"/></svg>
+  Videos <kbd>L</kbd>
+</a>
+<div id="attrib" class="hud"></div>
+<div class="panel hidden" id="loading"><div id="loading-text">Loading video</div><div class="bar"><div class="fill" id="loading-fill"></div></div></div>
+<div class="panel hidden" id="notice"></div>
+<div class="panel hidden" id="help">
+  <h2>Keys</h2>
+  <table>
+    <tr><td><kbd>H</kbd> <kbd>?</kbd></td><td>this help (Esc closes)</td></tr>
+    <tr><td><kbd>O</kbd></td><td>overlay: full, compact, off</td></tr>
+    <tr><td><kbd>F</kbd></td><td>fullscreen</td></tr>
+    <tr><td><kbd>L</kbd></td><td>back to the video list</td></tr>
+    <tr><td><kbd>P</kbd></td><td>playback: follow speed, normal while running, normal while the activity runs</td></tr>
+    <tr><td><kbd>[</kbd> <kbd>]</kbd></td><td>slower / faster video in follow-speed mode (1x speed -/+ 0.5 km/h)</td></tr>
+    <tr><td><kbd>M</kbd></td><td>sound on / off</td></tr>
+    <tr><td><kbd>N</kbd> <kbd>B</kbd></td><td>playlist: next / previous video</td></tr>
+    <tr><td><kbd>K</kbd></td><td>keyboard mode on / off</td></tr>
+    <tr><td><kbd>Up</kbd> <kbd>Down</kbd> <kbd>Space</kbd></td><td>keyboard mode: faster, slower, pause</td></tr>
+    <tr><td>click the bar</td><td>jump to that spot in the video</td></tr>
+  </table>
+  <div class="small">With no activity on the watch, the arrow keys and Space start keyboard mode.</div>
+</div>
+
+<script src="/view/js/shared-events.js"></script>
+<script type="module" src="/view/js/video.js"></script>
+</body>
+</html>
