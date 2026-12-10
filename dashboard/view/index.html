@@ -26,9 +26,10 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
 .mid { font-size: calc(3.2 * var(--u)); font-weight: 600; }
 .small { font-size: calc(1.8 * var(--u)); color: var(--muted); }
 .stale { opacity: 0.45; }
-#speed { left: calc(2 * var(--u)); top: calc(2 * var(--u)); }
+#speed { left: calc(2 * var(--u)); top: calc(2 * var(--u)); font-variant-numeric: tabular-nums; }
 #clock { right: calc(2 * var(--u)); top: calc(2 * var(--u)); text-align: right; }
-#speed canvas { display: block; width: 100%; height: calc(4 * var(--u)); margin-top: calc(0.8 * var(--u)); }
+/* width 0 keeps the canvas pixel size out of the panel width */
+#speed canvas { display: block; width: 0; min-width: 100%; height: calc(4 * var(--u)); margin-top: calc(0.8 * var(--u)); }
 #t-hr { position: relative; }
 #t-hr .label { padding-right: calc(4.6 * var(--u)); }
 .zone { position: absolute; top: calc(1 * var(--u)); right: calc(1.6 * var(--u)); font-weight: 700; }
@@ -49,7 +50,7 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
   gap: calc(1.2 * var(--u)); background: none; padding: 0; backdrop-filter: none; }
 .tile { background: var(--panel); border-radius: calc(1.2 * var(--u)); padding: calc(1 * var(--u)) calc(1.6 * var(--u));
   min-width: calc(14 * var(--u)); backdrop-filter: blur(6px); }
-.tile canvas { display: block; width: 100%; height: calc(3.2 * var(--u)); margin-top: calc(0.4 * var(--u)); }
+.tile canvas { display: block; width: 0; min-width: 100%; height: calc(3.2 * var(--u)); margin-top: calc(0.4 * var(--u)); }
 #progress { left: calc(2 * var(--u)); right: calc(2 * var(--u)); bottom: calc(1.6 * var(--u));
   height: calc(4.2 * var(--u)); padding: 0; overflow: hidden; cursor: pointer; }
 #progress canvas { width: 100%; height: 100%; display: block; }
